@@ -1,11 +1,12 @@
 /**
  * 数据管理模块
  * 负责任务的本地存储、读取、更新和删除
+ * 使用 localStorage 实现真正的本地数据存储
  */
 
 class DataManager {
     constructor() {
-        this.dataFile = 'tasks.json';
+        this.storageKey = 'todo_app_data';
         this.tasks = [];
         this.settings = {
             lastVisitDate: null,
@@ -27,18 +28,18 @@ class DataManager {
     }
 
     /**
-     * 从本地文件加载数据
+     * 从 localStorage 加载数据
      */
     async loadData() {
         try {
-            const response = await fetch(this.dataFile);
-            if (response.ok) {
-                const data = await response.json();
+            const storedData = localStorage.getItem(this.storageKey);
+            if (storedData) {
+                const data = JSON.parse(storedData);
                 this.tasks = data.tasks || [];
                 this.settings = { ...this.settings, ...data.settings };
                 console.log('数据加载成功');
             } else {
-                console.log('未找到数据文件，使用默认数据');
+                console.log('未找到存储数据，使用默认数据');
                 this.tasks = [];
             }
         } catch (error) {
@@ -48,7 +49,7 @@ class DataManager {
     }
 
     /**
-     * 保存数据到本地文件
+     * 保存数据到 localStorage
      */
     async saveData() {
         try {
@@ -58,24 +59,87 @@ class DataManager {
                 lastModified: new Date().toISOString()
             };
 
-            // 由于浏览器安全限制，我们使用下载方式保存数据
-            const blob = new Blob([JSON.stringify(data, null, 2)], {
-                type: 'application/json'
-            });
-
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = this.dataFile;
-            document.body.appendChild(a);
-            a.click();
-            document.body.removeChild(a);
-            URL.revokeObjectURL(url);
-
+            localStorage.setItem(this.storageKey, JSON.stringify(data));
             console.log('数据保存成功');
+            return true;
         } catch (error) {
             console.error('保存数据失败:', error);
+            return false;
         }
+    }
+
+    /**
+     * 导出数据到文件（用户手动触发）
+     */
+    exportData(startDate = null, endDate = null) {
+        let exportTasks = [...this.tasks];
+
+        if (startDate && endDate) {
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+
+            exportTasks = this.tasks.filter(task => {
+                const taskDate = new Date(task.deadline);
+                return taskDate >= start && taskDate <= end;
+            });
+        }
+
+        const exportData = {
+            exportDate: new Date().toISOString(),
+            period: startDate && endDate ? { startDate, endDate } : 'all',
+            tasks: exportTasks,
+            stats: this.generateStats(exportTasks)
+        };
+
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], {
+            type: 'application/json'
+        });
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `tasks-export-${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        this.showNotification('数据导出成功！', 'success');
+    }
+
+    /**
+     * 导入数据（从文件）
+     */
+    importData(file) {
+        return new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+
+                    if (data.tasks && Array.isArray(data.tasks)) {
+                        // 合并数据而不是完全替换
+                        const existingIds = new Set(this.tasks.map(t => t.id));
+                        const newTasks = data.tasks.filter(task => !existingIds.has(task.id));
+
+                        this.tasks = [...this.tasks, ...newTasks];
+
+                        if (data.settings) {
+                            this.settings = { ...this.settings, ...data.settings };
+                        }
+
+                        this.saveData();
+                        this.showNotification(`成功导入 ${newTasks.length} 个任务`, 'success');
+                        resolve(newTasks.length);
+                    } else {
+                        reject(new Error('无效的数据格式'));
+                    }
+                } catch (error) {
+                    reject(error);
+                }
+            };
+            reader.readAsText(file);
+        });
     }
 
     /**
@@ -129,6 +193,7 @@ class DataManager {
             completedAt: null,
             isPeriodic: taskData.isPeriodic || false,
             periodicType: taskData.periodicType || null,
+            periodicConfig: taskData.periodicConfig || null,
             overdue: false,
             overdueDays: 0,
             isStarted: this.isTaskStarted(taskData.deadline)
@@ -166,7 +231,13 @@ class DataManager {
         const startDate = new Date(taskData.startDate);
         const endDate = taskData.endDate ? new Date(taskData.endDate) : null;
         const periodicType = taskData.periodicType;
+        const periodicConfig = taskData.periodicConfig || {};
         const addedTasks = [];
+
+        if (periodicType === 'custom') {
+            // 自定义周期任务（如指定周几）
+            return this.createCustomPeriodicTask(taskData);
+        }
 
         let currentDate = new Date(startDate);
 
@@ -177,7 +248,8 @@ class DataManager {
                 priority: taskData.priority || 'medium',
                 deadline: currentDate.toISOString(),
                 isPeriodic: true,
-                periodicType: periodicType
+                periodicType: periodicType,
+                periodicConfig: periodicConfig
             });
 
             addedTasks.push(task);
@@ -196,6 +268,44 @@ class DataManager {
                 default:
                     return addedTasks; // 未知类型，只创建一个任务
             }
+        }
+
+        return addedTasks;
+    }
+
+    /**
+     * 创建自定义周期任务（指定周几）
+     */
+    createCustomPeriodicTask(taskData) {
+        const startDate = new Date(taskData.startDate);
+        const endDate = taskData.endDate ? new Date(taskData.endDate) : null;
+        const selectedDays = taskData.periodicConfig.selectedDays || []; // [1,2,3] 表示周一、二、三
+        const addedTasks = [];
+
+        if (selectedDays.length === 0) {
+            return addedTasks;
+        }
+
+        let currentDate = new Date(startDate);
+
+        while (!endDate || currentDate <= endDate) {
+            const dayOfWeek = currentDate.getDay() === 0 ? 7 : currentDate.getDay(); // 转换为1-7，1=周一
+
+            if (selectedDays.includes(dayOfWeek)) {
+                const task = this.addTask({
+                    title: taskData.title,
+                    description: taskData.description,
+                    priority: taskData.priority || 'medium',
+                    deadline: new Date(currentDate).toISOString(),
+                    isPeriodic: true,
+                    periodicType: 'custom',
+                    periodicConfig: taskData.periodicConfig
+                });
+
+                addedTasks.push(task);
+            }
+
+            currentDate.setDate(currentDate.getDate() + 1);
         }
 
         return addedTasks;
@@ -297,43 +407,6 @@ class DataManager {
     }
 
     /**
-     * 导出数据
-     */
-    exportData(startDate = null, endDate = null) {
-        let exportTasks = [...this.tasks];
-
-        if (startDate && endDate) {
-            const start = new Date(startDate);
-            const end = new Date(endDate);
-
-            exportTasks = this.tasks.filter(task => {
-                const taskDate = new Date(task.deadline);
-                return taskDate >= start && taskDate <= end;
-            });
-        }
-
-        const exportData = {
-            exportDate: new Date().toISOString(),
-            period: startDate && endDate ? { startDate, endDate } : 'all',
-            tasks: exportTasks,
-            stats: this.generateStats(exportTasks)
-        };
-
-        const blob = new Blob([JSON.stringify(exportData, null, 2)], {
-            type: 'application/json'
-        });
-
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `tasks-export-${new Date().toISOString().split('T')[0]}.json`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-    }
-
-    /**
      * 生成统计数据
      */
     generateStats(tasks) {
@@ -354,6 +427,17 @@ class DataManager {
             completionRate: total > 0 ? Math.round((completed / total) * 100) : 0,
             priorityStats
         };
+    }
+
+    /**
+     * 显示通知（用于数据管理内部通知）
+     */
+    showNotification(message, type) {
+        // 创建一个简单的事件来通知UI层
+        const event = new CustomEvent('dataNotification', {
+            detail: { message, type }
+        });
+        document.dispatchEvent(event);
     }
 
     /**

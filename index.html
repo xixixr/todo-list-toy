@@ -54,6 +54,8 @@
             <button id="batch-add-btn" class="btn-secondary">📝 批量新建</button>
             <button id="periodic-add-btn" class="btn-secondary">🔄 周期任务</button>
             <button id="export-btn" class="btn-secondary">📤 导出数据</button>
+        <button id="import-btn" class="btn-secondary">📥 导入数据</button>
+        <input type="file" id="import-file" accept=".json" style="display: none;">
         </div>
 
         <!-- 烟花效果容器 -->
@@ -142,7 +144,22 @@
                         <option value="daily">每日</option>
                         <option value="weekly">每周</option>
                         <option value="monthly">每月</option>
+                        <option value="custom">自定义（选择周几）</option>
                     </select>
+                </div>
+
+                <!-- 自定义周期选择 -->
+                <div id="custom-days-group" class="form-group" style="display: none;">
+                    <label>选择星期几</label>
+                    <div class="day-selector">
+                        <label><input type="checkbox" value="1"> 周一</label>
+                        <label><input type="checkbox" value="2"> 周二</label>
+                        <label><input type="checkbox" value="3"> 周三</label>
+                        <label><input type="checkbox" value="4"> 周四</label>
+                        <label><input type="checkbox" value="5"> 周五</label>
+                        <label><input type="checkbox" value="6"> 周六</label>
+                        <label><input type="checkbox" value="7"> 周日</label>
+                    </div>
                 </div>
                 <div class="form-group">
                     <label for="periodic-start">开始日期</label>

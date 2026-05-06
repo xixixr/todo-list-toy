@@ -414,6 +414,49 @@ header h1 {
     }
 }
 
+/* 自定义周期选择样式 */
+.day-selector {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(80px, 1fr));
+    gap: 10px;
+    margin-top: 8px;
+}
+
+.day-selector label {
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    padding: 8px 12px;
+    border-radius: 6px;
+    border: 2px solid #e2e8f0;
+    transition: all 0.2s;
+    font-weight: normal;
+}
+
+.day-selector label:hover {
+    border-color: #4299e1;
+    background: #ebf8ff;
+}
+
+.day-selector input[type="checkbox"] {
+    margin-right: 8px;
+    width: auto;
+}
+
+.day-selector input[type="checkbox"]:checked {
+    accent-color: #4299e1;
+}
+
+.day-selector input[type="checkbox"]:checked ~ * {
+    font-weight: 600;
+}
+
+.day-selector label.checked {
+    background: #4299e1;
+    color: white;
+    border-color: #4299e1;
+}
+
 /* 烟花效果容器 */
 #fireworks-container {
     position: fixed;

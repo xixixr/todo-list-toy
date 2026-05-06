@@ -76,6 +76,14 @@ class UIManager {
             this.dataManager.exportData();
         });
 
+        document.getElementById('import-btn')?.addEventListener('click', () => {
+            this.openImportDialog();
+        });
+
+        document.getElementById('import-file')?.addEventListener('change', (e) => {
+            this.handleImportFile(e);
+        });
+
         // 周导航按钮
         document.getElementById('prev-week')?.addEventListener('click', () => {
             this.navigateWeek(-1);
@@ -115,6 +123,32 @@ class UIManager {
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 this.closeAllModals();
+            }
+
+            // 键盘快捷键
+            if (e.ctrlKey) {
+                switch (e.key) {
+                    case 'n':
+                        e.preventDefault();
+                        this.openModal('task');
+                        break;
+                    case 'b':
+                        e.preventDefault();
+                        this.openModal('batch');
+                        break;
+                    case 'p':
+                        e.preventDefault();
+                        this.openModal('periodic');
+                        break;
+                    case 'e':
+                        e.preventDefault();
+                        this.dataManager.exportData();
+                        break;
+                    case 'i':
+                        e.preventDefault();
+                        this.openImportDialog();
+                        break;
+                }
             }
         });
     }
@@ -202,6 +236,50 @@ class UIManager {
         document.getElementById('periodic-description').value = '';
         document.getElementById('periodic-type').value = 'daily';
         document.getElementById('periodic-end').value = '';
+
+        // 重置自定义选择
+        document.getElementById('custom-days-group').style.display = 'none';
+        document.querySelectorAll('.day-selector input[type="checkbox"]').forEach(checkbox => {
+            checkbox.checked = false;
+        });
+
+        // 绑定周期类型变化事件
+        this.bindPeriodicTypeChange();
+
+        // 绑定自定义选择事件
+        this.bindCustomDaySelection();
+    }
+
+    /**
+     * 绑定周期类型变化事件
+     */
+    bindPeriodicTypeChange() {
+        const periodicTypeSelect = document.getElementById('periodic-type');
+        const customDaysGroup = document.getElementById('custom-days-group');
+
+        periodicTypeSelect.addEventListener('change', (e) => {
+            if (e.target.value === 'custom') {
+                customDaysGroup.style.display = 'block';
+            } else {
+                customDaysGroup.style.display = 'none';
+            }
+        });
+    }
+
+    /**
+     * 绑定自定义日期选择事件
+     */
+    bindCustomDaySelection() {
+        document.querySelectorAll('.day-selector input[type="checkbox"]').forEach(checkbox => {
+            checkbox.addEventListener('change', (e) => {
+                const label = e.target.closest('label');
+                if (e.target.checked) {
+                    label.classList.add('checked');
+                } else {
+                    label.classList.remove('checked');
+                }
+            });
+        });
     }
 
     /**
@@ -288,13 +366,32 @@ class UIManager {
             return;
         }
 
+        // 处理自定义周期任务
+        let periodicConfig = {};
+        if (periodicType === 'custom') {
+            const selectedDays = [];
+            document.querySelectorAll('.day-selector input[type="checkbox"]:checked').forEach(checkbox => {
+                selectedDays.push(parseInt(checkbox.value));
+            });
+
+            if (selectedDays.length === 0) {
+                this.showNotification('请至少选择一个星期几', 'error');
+                return;
+            }
+
+            periodicConfig = {
+                selectedDays: selectedDays
+            };
+        }
+
         const addedTasks = this.dataManager.createPeriodicTask({
             title,
             description,
             periodicType,
             startDate,
             endDate,
-            priority: 'medium'
+            priority: 'medium',
+            periodicConfig: periodicConfig
         });
 
         this.closeModal('periodic');
@@ -671,5 +768,40 @@ class UIManager {
         const hours = String(date.getHours()).padStart(2, '0');
         const minutes = String(date.getMinutes()).padStart(2, '0');
         return `${year}-${month}-${day}T${hours}:${minutes}`;
+    }
+
+    /**
+     * 打开导入对话框
+     */
+    openImportDialog() {
+        const importFile = document.getElementById('import-file');
+        if (importFile) {
+            importFile.click();
+        }
+    }
+
+    /**
+     * 处理导入文件
+     */
+    async handleImportFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        if (!file.name.endsWith('.json')) {
+            this.showNotification('请选择JSON格式的文件', 'error');
+            return;
+        }
+
+        try {
+            const importedCount = await this.dataManager.importData(file);
+            this.renderWeekView();
+            this.updateStats();
+            this.showNotification(`成功导入 ${importedCount} 个任务！`, 'success');
+        } catch (error) {
+            this.showNotification('导入失败：' + error.message, 'error');
+        }
+
+        // 清空文件输入
+        event.target.value = '';
     }
 }
