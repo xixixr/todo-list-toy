@@ -1,0 +1,29 @@
+# 依赖目录
+node_modules/
+npm-debug.log
+
+# 编辑器文件
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.temp
+
+# 系统文件
+.DS_Store
+Thumbs.db
+
+# 日志文件
+*.log
+
+# 本地配置文件
+settings.local.json
+
+# 备份文件
+*.backup
+*.bak

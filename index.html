@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能待办事项管理</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📋 智能待办事项管理</h1>
+            <div class="date-info">
+                <span id="current-date"></span>
+                <span id="current-week"></span>
+            </div>
+        </header>
+
+        <!-- 任务统计面板 -->
+        <div class="stats-panel">
+            <div class="stat-item">
+                <span class="stat-number" id="today-total">0</span>
+                <span class="stat-label">今日任务</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number" id="today-completed">0</span>
+                <span class="stat-label">已完成</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number" id="today-overdue">0</span>
+                <span class="stat-label">已延期</span>
+            </div>
+            <div class="stat-item">
+                <span class="stat-number" id="completion-rate">0%</span>
+                <span class="stat-label">完成率</span>
+            </div>
+        </div>
+
+        <!-- 周视图 -->
+        <div class="week-view">
+            <div class="week-header">
+                <button id="prev-week" class="nav-btn">◀</button>
+                <h2 id="week-title">本周任务</h2>
+                <button id="next-week" class="nav-btn">▶</button>
+            </div>
+            <div class="week-grid" id="week-grid">
+                <!-- 每日任务将通过JavaScript动态生成 -->
+            </div>
+        </div>
+
+        <!-- 任务操作面板 -->
+        <div class="action-panel">
+            <button id="add-task-btn" class="btn-primary">➕ 新建任务</button>
+            <button id="batch-add-btn" class="btn-secondary">📝 批量新建</button>
+            <button id="periodic-add-btn" class="btn-secondary">🔄 周期任务</button>
+            <button id="export-btn" class="btn-secondary">📤 导出数据</button>
+        </div>
+
+        <!-- 烟花效果容器 -->
+        <div id="fireworks-container"></div>
+    </div>
+
+    <!-- 任务添加模态框 -->
+    <div id="task-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="modal-title">新建任务</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="task-form">
+                <div class="form-group">
+                    <label for="task-title">任务标题</label>
+                    <input type="text" id="task-title" required>
+                </div>
+                <div class="form-group">
+                    <label for="task-description">任务描述</label>
+                    <textarea id="task-description" rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="task-priority">优先级</label>
+                    <select id="task-priority">
+                        <option value="low">低</option>
+                        <option value="medium">中</option>
+                        <option value="high">高</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="task-deadline">截止时间</label>
+                    <input type="datetime-local" id="task-deadline" required>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">保存任务</button>
+                    <button type="button" class="btn-secondary cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 批量添加模态框 -->
+    <div id="batch-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>批量新建任务</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="batch-form">
+                <div class="form-group">
+                    <label for="batch-tasks">任务列表（每行一个任务）</label>
+                    <textarea id="batch-tasks" rows="8" placeholder="任务1&#10;任务2&#10;任务3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="batch-deadline">统一截止时间</label>
+                    <input type="datetime-local" id="batch-deadline" required>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">批量添加</button>
+                    <button type="button" class="btn-secondary cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 周期任务模态框 -->
+    <div id="periodic-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>创建周期任务</h3>
+                <span class="close">&times;</span>
+            </div>
+            <form id="periodic-form">
+                <div class="form-group">
+                    <label for="periodic-title">任务标题</label>
+                    <input type="text" id="periodic-title" required>
+                </div>
+                <div class="form-group">
+                    <label for="periodic-description">任务描述</label>
+                    <textarea id="periodic-description" rows="2"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="periodic-type">重复类型</label>
+                    <select id="periodic-type">
+                        <option value="daily">每日</option>
+                        <option value="weekly">每周</option>
+                        <option value="monthly">每月</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="periodic-start">开始日期</label>
+                    <input type="date" id="periodic-start" required>
+                </div>
+                <div class="form-group">
+                    <label for="periodic-end">结束日期（可选）</label>
+                    <input type="date" id="periodic-end">
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn-primary">创建周期任务</button>
+                    <button type="button" class="btn-secondary cancel-btn">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 提醒模态框 -->
+    <div id="reminder-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>📅 周任务提醒</h3>
+            </div>
+            <div class="modal-body">
+                <p>周日快乐！建议添加下周的任务计划。</p>
+                <div class="form-actions">
+                    <button id="add-week-tasks" class="btn-primary">添加下周任务</button>
+                    <button id="dismiss-reminder" class="btn-secondary">稍后提醒</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="data-manager.js"></script>
+    <script src="ui-manager.js"></script>
+    <script src="fireworks.js"></script>
+    <script src="main.js"></script>
+</body>
+</html>
